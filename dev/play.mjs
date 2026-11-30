@@ -1,0 +1,154 @@
+// Plays the game in headless Chromium with ordinary keyboard input, offline (every request that is
+// not to the local server is blocked and counted), and takes the four screenshots.
+// usage: node dev/play.mjs <out dir> [smoke|shots|random]
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, extname } from 'node:path';
+
+const root = new URL('../game/', import.meta.url).pathname;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  const p = join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  const f = p.endsWith('/') ? join(p, 'index.html') : p;
+  if (!f.startsWith(root) || !existsSync(f)) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': types[extname(f)] ?? 'application/octet-stream' }); res.end(readFileSync(f));
+}).listen(0);
+const port = server.address().port;
+const out = process.argv[2] ?? 'shots';
+const mode = process.argv[3] ?? 'smoke';
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1024, height: 640 }, deviceScaleFactor: 1 });
+const errors = [], external = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.route('**/*', (r) => {
+  const u = r.request().url();
+  if (u.startsWith(`http://localhost:${port}/`)) return r.continue();
+  external.push(u); return r.abort();
+});
+await page.goto(`http://localhost:${port}/?seed=7`);
+await page.waitForTimeout(400);
+const k = page.keyboard;
+const tap = async (key, ms = 40) => { await k.down(key); await page.waitForTimeout(ms); await k.up(key); await page.waitForTimeout(30); };
+const st = () => page.evaluate(() => { const g = window.__inkgale; const m = g.match; return { scene: g.scene, phase: m?.phase, round: m?.round, wins: m?.wins, hp: m?.fight.fighters.map((f) => f.hp), combo: m?.fight.fighters.map((f) => f.combo), clash: !!m?.fight.clash, banners: m?.banners.map((b) => b.text), states: m?.fight.fighters.map((f) => f.state), x: m?.fight.fighters.map((f) => +f.x.toFixed(2)), cpu: m?.cpu?.state }; });
+const shot = (name, q = 80) => page.screenshot({ path: join(out, name), type: 'jpeg', quality: q });
+
+async function pickAndFight(modeIdx, p1, p2, stage) {
+  // Step each cursor from where it is to the wanted index with ordinary key presses.
+  const g0 = await page.evaluate(() => ({ t: window.__inkgale.titleSel }));
+  for (let i = 0; i < (modeIdx - g0.t + 3) % 3; i++) await tap('KeyD');
+  await tap('Enter');
+  const sel = await page.evaluate(() => ({ c: window.__inkgale.sel.cursor, s: window.__inkgale.sel.stage }));
+  for (let i = 0; i < (p1 - sel.c[0] + 4) % 4; i++) await tap('KeyD');
+  await tap('KeyF');
+  if (modeIdx === 0) { for (let i = 0; i < (p2 - sel.c[1] + 4) % 4; i++) await tap('ArrowRight'); await tap('Comma'); }
+  else { for (let i = 0; i < (p2 - sel.c[1] + 4) % 4; i++) await tap('KeyD'); await tap('KeyF'); }
+  for (let i = 0; i < (stage - sel.s + 3) % 3; i++) await tap('KeyE');
+}
+export { pickAndFight };
+
+
+const until = (fn, ms = 8000, arg = null) => page.waitForFunction(fn, arg, { timeout: ms, polling: 'raf' });
+const freeze = (on) => page.evaluate((v) => { window.__inkgale.freeze = v; }, on);
+const gap = () => page.evaluate(() => { const f = window.__inkgale.match.fight.fighters; return Math.abs(f[0].x - f[1].x) - 0.64; });
+async function walkTo(key, dist) {
+  await k.down(key);
+  for (let i = 0; i < 80 && (await gap()) > dist; i++) await page.waitForTimeout(16);
+  await k.up(key);
+}
+// P1 (or P2) chain: LIGHT > DOWN+LIGHT > HEAVY, each next button pressed once the last one connects
+// (a hit-confirm, as a player does it).
+async function chain(p) {
+  const [L, H, D] = p === 0 ? ['KeyF', 'KeyG', 'KeyS'] : ['Comma', 'Period', 'ArrowDown'];
+  const hit = (slot) => until((a) => { const f = window.__inkgale.match.fight.fighters[a[0]]; return f.slot === a[1] && f.hasHit; }, 600, [p, slot]).then(() => true, () => false);
+  await tap(L, 30);
+  if (!(await hit('jab'))) return false;
+  await k.down(D); await tap(L, 30); await k.up(D);
+  if (!(await hit('sweep'))) return false;
+  await tap(H, 30);
+  return true;
+}
+async function fightReady() { await until(() => window.__inkgale.match?.phase === 'fight', 10000); }
+
+if (mode === 'shots') {
+  // 4: character select (2P versus, KAEDE vs OSSIAN, Lantern Pier) and 1: the cover from the fight.
+  await pickAndFight(0, 0, 1, 0);
+  await page.waitForTimeout(300);
+  await shot('4-select.jpg', 82);
+  await tap('Enter');
+  await fightReady();
+  let got = false;
+  for (let attempt = 0; attempt < 8 && !got; attempt++) {
+    await walkTo('KeyD', 0.75);
+    await chain(0);
+    try {
+      await until(() => { const m = window.__inkgale.match; const a = m.fight.fighters[0]; return a.combo >= 3 && a.slot === 'heavy' && a.moveT >= a.move.startup + 1 && m.banners.some((b) => b.text.includes('COMBO')); }, 1500);
+      await freeze(true); await shot('1-cover.jpg', 80); await freeze(false); got = true;
+    } catch { await page.waitForTimeout(800); }
+  }
+  console.log('cover', got, JSON.stringify(await st()));
+  // 3: results. Finish the match: P1 wins round 1, P2 round 2, P1 round 3.
+  for (let r = 0; r < 40; r++) {
+    const g = await st();
+    if (g.scene === 'results') break;
+    if (g.phase !== 'fight') { await page.waitForTimeout(300); continue; }
+    const p = g.round === 2 ? 1 : 0;
+    await walkTo(p === 0 ? 'KeyD' : 'ArrowLeft', 0.75);
+    await chain(p);
+    await page.waitForTimeout(500);
+  }
+  await until(() => window.__inkgale.scene === 'results', 20000);
+  await page.waitForTimeout(2200);
+  await shot('3-results.jpg', 80);
+  // 2: VS CPU on Inkfall Gorge, TILLY vs MARROW: the CPU brain panel live.
+  await tap('Escape');
+  await tap('Escape');
+  await pickAndFight(1, 2, 3, 2);
+  await tap('Enter');
+  await fightReady();
+  got = false;
+  for (let i = 0; i < 60 && !got; i++) {
+    await walkTo('KeyD', 1.0);
+    await tap(i % 2 ? 'KeyF' : 'KeyG', 30);
+    try {
+      await until(() => { const m = window.__inkgale.match; const [a, b] = m.fight.fighters; return b.state === 'attack' && b.move && b.moveT >= b.move.startup && ['POKE', 'PUNISH', 'COMBO', 'OBSERVE'].includes(m.cpu.state) && m.frame > 400; }, 900);
+      await freeze(true); await shot('2-cpu.jpg', 80); await freeze(false); got = true;
+    } catch { /* keep playing */ }
+  }
+  console.log('cpu', got, JSON.stringify(await st()));
+}
+
+if (mode === 'smoke') {
+  await shot('t-title.jpg');
+  await pickAndFight(1, 0, 3, 1);
+  await shot('t-select.jpg');
+  await tap('Enter');
+  await page.waitForTimeout(1600);
+  // walk in and attack
+  await k.down('KeyD'); await page.waitForTimeout(700); await k.up('KeyD');
+  for (let i = 0; i < 6; i++) { await tap('KeyF'); await page.waitForTimeout(60); await tap('KeyG'); await page.waitForTimeout(120); }
+  console.log(JSON.stringify(await st()));
+  await shot('t-fight.jpg');
+}
+if (mode === 'random') {
+  await pickAndFight(0, 1, 2, 2);
+  await tap('Enter');
+  const keysAll = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF', 'KeyG', 'KeyH', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Comma', 'Period', 'Slash'];
+  let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  let matches = 0;
+  for (let i = 0; i < 2400 && matches < 3; i++) {
+    const key = keysAll[Math.floor(rnd() * keysAll.length)];
+    await k.down(key); await page.waitForTimeout(20 + rnd() * 60); await k.up(key);
+    if (i % 50 === 0) {
+      const g = await st();
+      if (g.scene === 'results') { matches++; console.log('match', matches, JSON.stringify(g.wins)); await shot(`r-results-${matches}.jpg`); await tap('Enter'); }
+    }
+  }
+  console.log(JSON.stringify(await st()));
+}
+console.log('errors', JSON.stringify(errors.slice(0, 10)), 'external', external.length);
+await browser.close(); server.close();
