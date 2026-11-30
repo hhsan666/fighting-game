@@ -76,6 +76,36 @@ async function chain(p) {
   if (ink >= 50) await tap(p === 0 ? 'KeyH' : 'Slash', 30);
   return true;
 }
+// Round 2 of the results match shows every system once: a blocked chain each way, a counter hit,
+// and a clash that P1 wins with INK BURST.
+async function showcase() {
+  await walkTo('KeyD', 0.75);
+  await k.down('ArrowRight'); await chain(0); await page.waitForTimeout(600); await k.up('ArrowRight');
+  await walkTo('ArrowLeft', 0.75);
+  await k.down('KeyA'); await chain(1); await page.waitForTimeout(600); await k.up('KeyA');
+  // Counter hit: P2 winds up its heavy, P1's jab lands inside the wind-up.
+  await walkTo('KeyD', 0.75);
+  await tap('Period', 30); await page.waitForTimeout(40); await tap('KeyF', 30); await page.waitForTimeout(900);
+  // Clash: from 1.9 m neither blow reaches a body, but P1's HEAVY and P2's LIGHT meet in the middle.
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(300);
+    const gapNow = await gap();
+    if (gapNow > 1.9) await walkTo('KeyD', 1.9);
+    else if (gapNow < 1.75) { await k.down('KeyA'); for (let j = 0; j < 40 && (await gap()) < 1.85; j++) await page.waitForTimeout(16); await k.up('KeyA'); }
+    await tap('KeyG', 20);
+    const go = await until(() => { const a = window.__inkgale.match.fight.fighters[0]; return a.slot === 'heavy' && a.moveT >= 4; }, 800).then(() => true, () => false);
+    if (!go) continue;
+    await k.press('Comma');
+    const clash = await until(() => !!window.__inkgale.match.fight.clash, 800).then(() => true, () => false);
+    if (!clash) continue;
+    const ink = await page.evaluate(() => window.__inkgale.match.fight.fighters.map((f) => f.meter));
+    if (ink[0] >= 50) { await tap('KeyH'); await tap('Period'); } else { await tap('KeyF'); await tap('Period'); }
+    await until(() => !window.__inkgale.match.fight.clash, 4000).catch(() => {});
+    await page.waitForTimeout(1200);
+    return true;
+  }
+  return false;
+}
 async function fightReady() { await until(() => window.__inkgale.match?.phase === 'fight', 10000); }
 
 if (mode === 'shots') {
@@ -96,10 +126,12 @@ if (mode === 'shots') {
   }
   console.log('cover', got, JSON.stringify(await st()));
   // 3: results. Finish the match: P1 wins round 1, P2 round 2, P1 round 3.
+  let showed = false;
   for (let r = 0; r < 40; r++) {
     const g = await st();
     if (g.scene === 'results') break;
     if (g.phase !== 'fight') { await page.waitForTimeout(300); continue; }
+    if (g.round === 2 && !showed) { showed = true; console.log('showcase clash', await showcase()); continue; }
     const p = g.round === 2 ? 1 : 0;
     await walkTo(p === 0 ? 'KeyD' : 'ArrowLeft', 0.75);
     await chain(p);

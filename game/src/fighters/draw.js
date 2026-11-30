@@ -252,7 +252,7 @@ export function drawFighter(ctx, f, sx, sy, s) {
   }
   if (f.flash > 0) {
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = `rgba(255,255,255,${f.flash / 40})`;
+    ctx.fillStyle = `rgba(255,255,255,${f.flash / 80})`;
     ctx.beginPath(); ctx.ellipse(nx, ny + H * 0.1, H * 0.16, H * 0.2, 0, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();

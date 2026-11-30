@@ -154,6 +154,7 @@ function draw() {
 let last = performance.now();
 let acc = 0;
 function frame(now) {
+  requestAnimationFrame(frame); // asked first, so the loop keeps going whatever this frame does
   acc += Math.min(0.25, (now - last) / 1000);
   last = now;
   let steps = 0;
@@ -161,7 +162,6 @@ function frame(now) {
   while (acc >= STEP && steps < 5 && !game.freeze) { update(); acc -= STEP; steps++; }
   if (steps === 5) acc = 0;
   draw();
-  requestAnimationFrame(frame);
 }
 say('Inkgale Duel. Choose a mode.');
 requestAnimationFrame(frame);

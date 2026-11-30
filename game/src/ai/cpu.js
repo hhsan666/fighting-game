@@ -44,6 +44,24 @@ export function createCpu(rng, level = 0.75) {
     }
     if (me.state !== ST.IDLE && me.state !== ST.WALK && me.state !== ST.CROUCH && me.state !== ST.BLOCK) return pad;
 
+    // Reactions that skip the decision timer: read each new attack once and guard it (chance
+    // `level`), then punish it as soon as it is recovering.
+    const phaseNow = movePhase(them);
+    if (them.state === ST.ATTACK && them.move) {
+      if (brain.read !== them.move || them.moveT < brain.readT) {
+        brain.read = them.move;
+        if (phaseNow !== 'recovery' && dist < them.move.reach + 0.5 && rng() < level) {
+          setState('GUARD');
+          brain.hold = Math.max(4, them.move.startup + them.move.active + 6 - them.moveT);
+          brain.plan = null;
+        }
+      }
+      brain.readT = them.moveT;
+      if (phaseNow === 'recovery' && brain.state === 'GUARD' && me.state !== ST.BLOCK) {
+        setState('PUNISH'); brain.hold = 10; brain.plan = null;
+      }
+    } else brain.read = null;
+
     if (brain.hold > 0) brain.hold--;
     else {
       brain.hold = Math.round(6 + rng() * 10 * (1.4 - level));

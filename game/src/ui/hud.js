@@ -94,6 +94,7 @@ export function createHud() {
     // Attacker drawn last so the blow reads on top.
     const order = fs[0].state === 'attack' && fs[1].state !== 'attack' ? [1, 0] : [0, 1];
     for (const i of order) drawTrail(ctx, fs[i], toScreen, s);
+    drawSplats(ctx, toScreen, s);
     for (const i of order) { const [x, y] = toScreen(fs[i].x, 0); drawFighter(ctx, fs[i], x, y, s); }
     for (const d of fight.darts) drawDart(ctx, d, toScreen, s);
     drawSparks(ctx, toScreen, s);
@@ -140,6 +141,29 @@ export function createHud() {
     }
   };
 
+  /** Big hits fling an ink splat in the attacker's colour behind both fighters. */
+  function drawSplats(ctx, toScreen, s) {
+    for (const sp of hud.sparks) {
+      if (!sp.big || sp.block) continue;
+      const [x, y] = toScreen(sp.x, sp.y);
+      const r = 1.6 * s * (0.35 + sp.t / 22);
+      ctx.save();
+      ctx.fillStyle = sp.color; ctx.globalAlpha = (1 - sp.t / 22) * 0.85;
+      ctx.beginPath();
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        const rr = r * (i % 2 ? 0.42 : 0.7 + 0.28 * Math.sin(i * 7.3 + sp.x * 10));
+        ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      ctx.closePath(); ctx.fill();
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.7 + sp.x, d = r * (1.0 + 0.35 * Math.sin(i * 3.1));
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.05 + 0.03 * (i % 3)), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawSparks(ctx, toScreen, s) {
     for (const sp of hud.sparks) sp.t++;
     hud.sparks = hud.sparks.filter((sp) => sp.t < 22);
@@ -153,22 +177,6 @@ export function createHud() {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + sp.x;
         ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.35); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke();
-      }
-      if (sp.big && !sp.block) {
-        // An ink splat in the attacker's colour: a ragged blot and flung droplets.
-        ctx.fillStyle = sp.color; ctx.globalAlpha = (1 - sp.t / 22) * 0.8;
-        ctx.beginPath();
-        for (let i = 0; i < 18; i++) {
-          const a = (i / 18) * Math.PI * 2;
-          const rr = r * (i % 2 ? 0.42 : 0.7 + 0.28 * Math.sin(i * 7.3 + sp.x * 10));
-          ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-        }
-        ctx.closePath(); ctx.fill();
-        for (let i = 0; i < 9; i++) {
-          const a = i * 0.7 + sp.x, d = r * (1.0 + 0.35 * Math.sin(i * 3.1));
-          ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.05 + 0.03 * (i % 3)), 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.globalAlpha = 1 - sp.t / 22;
       }
       ctx.fillStyle = sp.block ? '#dff6ff' : '#fff6dc';
       ctx.beginPath(); ctx.arc(x, y, r * 0.3 * (1 - sp.t / 22), 0, Math.PI * 2); ctx.fill();

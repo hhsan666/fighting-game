@@ -45,7 +45,7 @@ export function createMatch({ defs, mode, stage, seed }) {
     } else if (type === 'hit') {
       const s = match.stats[d.a.side], t = match.stats[d.d.side];
       s.dmg += d.dmg; s.hits++; s.maxCombo = Math.max(s.maxCombo, d.combo);
-      const slot = d.a.slot ?? 'special';
+      const slot = d.slot ?? 'special';
       s.dmgBy[slot] = (s.dmgBy[slot] ?? 0) + d.dmg;
       t.taken[slot] = (t.taken[slot] ?? 0) + d.dmg;
       match.lastHit = { a: d.a.side, slot, reach: d.mv.reach, name: d.mv.name };
@@ -201,7 +201,7 @@ export function adviceFor(match) {
   }
   if (st.blocks < 3) {
     return {
-      why: `You blocked only ${st.blocks} attacks while taking ${ot.dmg} damage.`,
+      why: `You blocked only ${st.blocks} attack${st.blocks === 1 ? '' : 's'} while taking ${ot.dmg} damage.`,
       next: `Hold BACK when their ${theirMove.name} starts (${theirMove.startup}f), then chain ${me.moves.jab.name} > ${me.moves.sweep.name} > ${me.moves.heavy.name}.`,
     };
   }

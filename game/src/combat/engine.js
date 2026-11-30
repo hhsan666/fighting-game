@@ -176,7 +176,7 @@ function control(f, o, pad, fight) {
 }
 
 /** Apply a hit of `mv` from attacker a to defender d. */
-function connect(a, d, mv, fight, fromDart = false) {
+function connect(a, d, mv, fight, fromDart = false, slot = a.slot) {
   if (d.invuln > 0 || d.state === ST.KO || d.state === ST.DOWN) return;
   const towardA = Math.sign(a.x - d.x) || -d.facing;
   const holdingBack = d.blocking && d.facing === towardA;
@@ -210,7 +210,7 @@ function connect(a, d, mv, fight, fromDart = false) {
     if (d.y > 0) { d.vy = 3; }
   }
   fight.hitstop = mv.dmg >= 120 || counter ? 9 : 5;
-  fight.emit('hit', { a, d, mv, dmg, counter, combo: a.combo, ko: d.hp === 0 });
+  fight.emit('hit', { a, d, mv, slot, dmg, counter, combo: a.combo, ko: d.hp === 0 });
 }
 
 export function createFight(defs, opts) {
@@ -265,14 +265,16 @@ export function createFight(defs, opts) {
         fight.emit('clash', { a, b });
         return;
       }
-      for (const [f, o, h] of [[a, b, ha], [b, a, hb]]) {
-        if (h && !f.hasHit && overlap(h, hurtbox(o))) connect(f, o, f.move, fight);
-      }
+      // Both blows can land on the same frame (a trade): each uses the move it had when the frame
+      // began, since the first hit clears the other fighter's move.
+      const moves = [[a, b, ha, a.move, a.slot], [b, a, hb, b.move, b.slot]];
+      const lands = moves.map(([f, o, h, mv]) => !!(h && mv && !f.hasHit && overlap(h, hurtbox(o))));
+      moves.forEach(([f, o, , mv, slot], i) => { if (lands[i]) connect(f, o, mv, fight, false, slot); });
       for (const d of fight.darts) {
         d.x += d.vx / 60; d.life--;
         const o = d.owner === a ? b : a;
         const box = { x0: d.x - 0.25, x1: d.x + 0.25, y0: d.y - 0.2, y1: d.y + 0.2 };
-        if (overlap(box, hurtbox(o)) && o.invuln === 0) { connect(d.owner, o, d.mv, fight, true); d.life = 0; }
+        if (overlap(box, hurtbox(o)) && o.invuln === 0) { connect(d.owner, o, d.mv, fight, true, 'special'); d.life = 0; }
       }
       fight.darts = fight.darts.filter((d) => d.life > 0 && d.x > -1 && d.x < STAGE_W + 1);
     },
