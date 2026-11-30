@@ -150,5 +150,34 @@ if (mode === 'random') {
   }
   console.log(JSON.stringify(await st()));
 }
+
+if (mode === 'flow') {
+  // Title → select → fight → results → rematch, all with keys; then results again with the mouse.
+  await pickAndFight(0, 3, 2, 1);
+  await tap('Enter');
+  for (let n = 0; n < 2; n++) {
+    await fightReady();
+    for (let r = 0; r < 40; r++) {
+      const g = await st();
+      if (g.scene === 'results') break;
+      if (g.phase !== 'fight') { await page.waitForTimeout(300); continue; }
+      await walkTo('KeyD', 0.75);
+      await chain(0);
+      await page.waitForTimeout(500);
+    }
+    await until(() => window.__inkgale.scene === 'results', 20000);
+    console.log('results', n, JSON.stringify(await st()));
+    await page.waitForTimeout(400);
+    if (n === 0) { await tap('Enter'); await page.waitForTimeout(200); console.log('rematch ->', JSON.stringify(await st())); } // REMATCH
+  }
+  // Mouse: click CHARACTERS, then click a portrait twice and FIGHT.
+  await page.mouse.click(330 * 0.8 + 100, 720 * 0.8 + 20);
+  await page.waitForTimeout(200);
+  console.log('after click', (await st()).scene);
+  await page.mouse.click(40 + 400, 120); await page.waitForTimeout(100);
+  await page.mouse.click(40 + 520, 120); await page.waitForTimeout(100);
+  await page.mouse.click(740 * 0.8 + 50, 706 * 0.8 + 20); await page.waitForTimeout(300);
+  console.log('after fight click', JSON.stringify(await st()));
+}
 console.log('errors', JSON.stringify(errors.slice(0, 10)), 'external', external.length);
 await browser.close(); server.close();
