@@ -186,7 +186,8 @@ export function drawFighter(ctx, f, sx, sy, s) {
   const thigh = H * 0.26, shin = H * 0.25, upper = H * 0.17, fore = H * 0.16;
   const back = shade(def.color, -0.45), ink = def.ink;
   // Back leg and arm first.
-  limb(ctx, hipX - face * w * 0.3, hipY, pose.bl, thigh, pose.bk, shin, face, w * 1.15, back, ink);
+  const backFoot = limb(ctx, hipX - face * w * 0.3, hipY, pose.bl, thigh, pose.bk, shin, face, w * 1.15, back, ink);
+  foot(ctx, backFoot, face, w, ink);
   const tl = H * 0.31;
   const nx = hipX + Math.sin(pose.lean * D) * face * tl, ny = hipY - Math.cos(pose.lean * D) * tl;
   const backHand = limb(ctx, nx - face * w * 0.2, ny + w * 0.4, pose.ba, upper, pose.be, fore, face, w * 0.9, back, ink);
@@ -211,7 +212,8 @@ export function drawFighter(ctx, f, sx, sy, s) {
     }
   }
   // Front leg.
-  limb(ctx, hipX + face * w * 0.3, hipY, pose.fl, thigh, pose.fk, shin, face, w * 1.15, shade(def.color, -0.15), ink);
+  const frontFoot = limb(ctx, hipX + face * w * 0.3, hipY, pose.fl, thigh, pose.fk, shin, face, w * 1.15, shade(def.color, -0.15), ink);
+  foot(ctx, frontFoot, face, w, ink);
   // Head.
   const hr = H * 0.085 * (def.id === 'ossian' ? 1.1 : 1);
   const hx = nx + Math.sin((pose.lean + pose.head) * D) * face * hr * 1.25;
@@ -230,6 +232,16 @@ export function drawFighter(ctx, f, sx, sy, s) {
     ctx.fillStyle = `rgba(255,255,255,${f.flash / 40})`;
     ctx.beginPath(); ctx.ellipse(nx, ny + H * 0.1, H * 0.16, H * 0.2, 0, 0, Math.PI * 2); ctx.fill();
   }
+  ctx.restore();
+}
+
+/** An ink sandal at the end of a leg, pointing the way the shin points. */
+function foot(ctx, [ex, ey, kx, ky], face, w, ink) {
+  const a = Math.atan2(ey - ky, ex - kx) - (Math.PI / 2) * face;
+  ctx.save();
+  ctx.translate(ex, ey); ctx.rotate(a);
+  ctx.fillStyle = ink;
+  ctx.beginPath(); ctx.ellipse(w * 0.45, 0, w * 0.95, w * 0.42, 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 

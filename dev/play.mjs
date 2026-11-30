@@ -70,6 +70,10 @@ async function chain(p) {
   await k.down(D); await tap(L, 30); await k.up(D);
   if (!(await hit('sweep'))) return false;
   await tap(H, 30);
+  // With 50 INK banked, cancel the landed HEAVY into the SPECIAL.
+  if (!(await hit('heavy'))) return true;
+  const ink = await page.evaluate((i) => window.__inkgale.match.fight.fighters[i].meter, p);
+  if (ink >= 50) await tap(p === 0 ? 'KeyH' : 'Slash', 30);
   return true;
 }
 async function fightReady() { await until(() => window.__inkgale.match?.phase === 'fight', 10000); }
@@ -104,20 +108,39 @@ if (mode === 'shots') {
   await until(() => window.__inkgale.scene === 'results', 20000);
   await page.waitForTimeout(2200);
   await shot('3-results.jpg', 80);
-  // 2: VS CPU on Inkfall Gorge, TILLY vs MARROW: the CPU brain panel live.
+  // 2: VS CPU on Inkfall Gorge, TILLY vs MARROW: a CLASH, with the CPU brain panel and the risk menu.
   await tap('Escape');
   await tap('Escape');
   await pickAndFight(1, 2, 3, 2);
   await tap('Enter');
   await fightReady();
   got = false;
-  for (let i = 0; i < 60 && !got; i++) {
-    await walkTo('KeyD', 1.0);
-    await tap(i % 2 ? 'KeyF' : 'KeyG', 30);
+  for (let i = 0; i < 80 && !got; i++) {
+    await walkTo('KeyD', 1.3);
+    // Watch the CPU start a move, then answer with the move whose startup makes both blows go
+    // active together (a player reading the wind-up).
+    const timing = await page.waitForFunction(() => {
+      const m = window.__inkgale.match; const [a, b] = m.fight.fighters;
+      if (m.fight.clash) return { clash: true };
+      if (a.state !== 'idle' && a.state !== 'walk') return false;
+      if (b.state !== 'attack' || !b.move || b.moveT >= b.move.startup) return false;
+      const left = b.move.startup - b.moveT;
+      for (const slot of ['heavy', 'sweep', 'jab']) {
+        const mv = a.def.moves[slot];
+        if (left >= mv.startup + 1 && left <= mv.startup + 2) return { slot, left };
+      }
+      return false;
+    }, null, { timeout: 1500, polling: 'raf' }).then((h) => h.jsonValue(), () => null);
+    if (!timing) continue;
+    if (!timing.clash) {
+      if (timing.slot === 'sweep') { await k.down('KeyS'); await k.press('KeyF'); await k.up('KeyS'); }
+      else await k.press(timing.slot === 'heavy' ? 'KeyG' : 'KeyF');
+    }
     try {
-      await until(() => { const m = window.__inkgale.match; const [a, b] = m.fight.fighters; return b.state === 'attack' && b.move && b.moveT >= b.move.startup && ['POKE', 'PUNISH', 'COMBO', 'OBSERVE'].includes(m.cpu.state) && m.frame > 400; }, 900);
+      await until(() => { const c = window.__inkgale.match.fight.clash; return !!c && c.t >= 41; }, 1200);
       await freeze(true); await shot('2-cpu.jpg', 80); await freeze(false); got = true;
-    } catch { /* keep playing */ }
+      await tap('KeyG');
+    } catch { await page.waitForTimeout(300); }
   }
   console.log('cpu', got, JSON.stringify(await st()));
 }

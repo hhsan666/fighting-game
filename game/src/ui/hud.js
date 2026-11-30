@@ -163,7 +163,7 @@ function topBar(ctx, match) {
     const fw = bw * frac;
     ctx.fillRect(left ? bx + bw - fw : bx, 34, fw, 28);
     ctx.strokeStyle = PAPER; ctx.lineWidth = 2; ctx.strokeRect(bx, 34, bw, 28);
-    txt(ctx, `HP ${f.hp}`, left ? bx + 8 : bx + bw - 8, 55, 16, frac > 0.85 ? INK : PAPER, left ? 'left' : 'right');
+    txt(ctx, `HP ${f.hp}`, left ? bx + 8 : bx + bw - 8, 55, 16, frac >= 0.97 ? INK : PAPER, left ? 'left' : 'right');
     // INK meter.
     const mw = 250, mx = left ? bx : bx + bw - mw;
     ctx.fillStyle = '#10213a'; ctx.fillRect(mx, 70, mw, 14);

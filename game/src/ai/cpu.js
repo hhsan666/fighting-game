@@ -73,19 +73,21 @@ export function createCpu(rng, level = 0.75) {
         if (rng() < 0.02) press('up');
         break;
       case 'PUNISH': {
+        if (brain.plan === 'fired') break; // one punish per decision; the state stays lit while it lands
         const order = me.meter >= SPECIAL_COST ? [SLOT_SPECIAL, SLOT_JAB, SLOT_SWEEP, SLOT_HEAVY] : [SLOT_JAB, SLOT_SWEEP, SLOT_HEAVY];
         const slot = order.find(fits);
-        if (slot) { fire(slot, pad, press); setState('COMBO'); brain.hold = 10; } else pad[fwd] = true;
+        if (slot) { fire(slot, pad, press); brain.hold = 10; brain.plan = 'fired'; } else pad[fwd] = true;
         break;
       }
       case 'POKE': {
+        if (brain.plan === 'fired') break;
         // The move whose reach best matches the gap (the tip of the longest one that still lands).
         const slots = [SLOT_HEAVY, SLOT_SWEEP, SLOT_JAB].filter(fits);
         if (slots.length) {
           const slot = slots[Math.floor(rng() * slots.length)];
           fire(slot, pad, press);
           brain.hold = 14;
-          setState('OBSERVE');
+          brain.plan = 'fired';
         } else pad[fwd] = true;
         break;
       }
