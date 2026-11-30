@@ -101,8 +101,26 @@ export function createHud() {
       ctx.fillStyle = `rgba(150,230,255,${0.12 + 0.06 * Math.sin(fight.clash.t * 0.3)})`;
       ctx.fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
     }
+    // Special-move callouts: a brush ribbon in the attacker's top corner.
+    for (const c of match.callouts) {
+      const k = Math.min(1, c.t / 6);
+      const fade = c.t > c.life - 10 ? (c.life - c.t) / 10 : 1;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.font = `900 34px Impact, "Arial Black", ${FONT}`;
+      const tw = ctx.measureText(c.text).width + 56;
+      const left = c.side === 0;
+      const x0 = left ? ARENA.x - tw + (tw + 10) * k : ARENA.x + ARENA.w + tw - (tw + 10) * k - tw;
+      const y0 = ARENA.y + 6;
+      ctx.fillStyle = c.color; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + tw, y0); ctx.lineTo(x0 + tw - 18, y0 + 52); ctx.lineTo(x0 - 18, y0 + 52); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      txt(ctx, 'SPECIAL', x0 + 18, y0 + 14, 11, INK);
+      bigText(ctx, c.text, x0 + tw / 2 - 6, y0 + 31, 34, PAPER);
+      ctx.restore();
+    }
     // Big-text banners (upper arena, above the fighters' heads).
-    let by = ARENA.y + 92;
+    let by = ARENA.y + 100;
     for (const b of match.banners) {
       const k = Math.min(1, b.t / 8);
       const fade = b.t > b.life - 12 ? (b.life - b.t) / 12 : 1;
@@ -135,6 +153,22 @@ export function createHud() {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + sp.x;
         ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.35); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke();
+      }
+      if (sp.big && !sp.block) {
+        // An ink splat in the attacker's colour: a ragged blot and flung droplets.
+        ctx.fillStyle = sp.color; ctx.globalAlpha = (1 - sp.t / 22) * 0.8;
+        ctx.beginPath();
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          const rr = r * (i % 2 ? 0.42 : 0.7 + 0.28 * Math.sin(i * 7.3 + sp.x * 10));
+          ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        }
+        ctx.closePath(); ctx.fill();
+        for (let i = 0; i < 9; i++) {
+          const a = i * 0.7 + sp.x, d = r * (1.0 + 0.35 * Math.sin(i * 3.1));
+          ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.05 + 0.03 * (i % 3)), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1 - sp.t / 22;
       }
       ctx.fillStyle = sp.block ? '#dff6ff' : '#fff6dc';
       ctx.beginPath(); ctx.arc(x, y, r * 0.3 * (1 - sp.t / 22), 0, Math.PI * 2); ctx.fill();

@@ -62,7 +62,7 @@ function traitBar(ctx, label, v, x, y, color) {
 function fighterInfo(ctx, def, x, y, w, tag, color, t) {
   panel(ctx, x, y, w, 430, `${tag} · ${def.name}`, color);
   ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y + 28, 200, 400); ctx.clip();
-  drawFighter(ctx, mock(def, 1, 'idle', t), x + 100, y + 400, 175);
+  drawFighter(ctx, mock(def, 1, 'idle', t), x + 100, y + 400, Math.min(175, 320 / def.height));
   ctx.restore();
   txt(ctx, def.title, x + 210, y + 54, 18, def.color);
   ctx.font = `normal 14px ${FONT}`;
@@ -94,7 +94,7 @@ export function drawSelect(ctx, sel, t) {
   buttons.length = 0;
   ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
   bigText(ctx, 'CHOOSE YOUR SPIRIT', W / 2, 40, 48, '#d6452f');
-  scaleLine(ctx, W - 16, 30, 'right', '#ffd34d');
+  scaleLine(ctx, W - 16, 690, 'right', '#ffd34d');
   txt(ctx, `MODE: ${MODES.find((m) => m.id === sel.mode).label}`, 20, 30, 16, '#bfae90');
   const size = 120, gap = 16, x0 = W / 2 - (ROSTER.length * (size + gap) - gap) / 2;
   ROSTER.forEach((def, i) => {

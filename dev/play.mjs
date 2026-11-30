@@ -86,11 +86,11 @@ if (mode === 'shots') {
   await tap('Enter');
   await fightReady();
   let got = false;
-  for (let attempt = 0; attempt < 8 && !got; attempt++) {
+  for (let attempt = 0; attempt < 10 && !got; attempt++) {
     await walkTo('KeyD', 0.75);
     await chain(0);
     try {
-      await until(() => { const m = window.__inkgale.match; const a = m.fight.fighters[0]; return a.combo >= 3 && a.slot === 'heavy' && a.moveT >= a.move.startup + 1 && m.banners.some((b) => b.text.includes('COMBO')); }, 1500);
+      await until(() => { const m = window.__inkgale.match; const a = m.fight.fighters[0]; return a.combo >= 4 && a.slot === 'special' && a.moveT >= a.move.startup + 1 && m.banners.some((b) => b.text.includes('COMBO')); }, 1500);
       await freeze(true); await shot('1-cover.jpg', 80); await freeze(false); got = true;
     } catch { await page.waitForTimeout(800); }
   }
@@ -106,8 +106,9 @@ if (mode === 'shots') {
     await page.waitForTimeout(500);
   }
   await until(() => window.__inkgale.scene === 'results', 20000);
-  await page.waitForTimeout(2200);
-  await shot('3-results.jpg', 80);
+  // Shoot when the looping replay reaches the K.O. itself.
+  await until(() => { const g = window.__inkgale; const n = g.match.decisive.frames.length; const k = Math.floor(g.t / 2) % (n + 30); return k >= n - 30 && k < n + 10; }, 15000);
+  await freeze(true); await shot('3-results.jpg', 80); await freeze(false);
   // 2: VS CPU on Inkfall Gorge, TILLY vs MARROW: a CLASH, with the CPU brain panel and the risk menu.
   await tap('Escape');
   await tap('Escape');

@@ -17,7 +17,7 @@ function newStats() {
   return { dmg: 0, hits: 0, maxCombo: 0, counters: 0, blocks: 0, clashWins: 0, specials: 0, attacks: 0, dmgBy: {}, used: {}, taken: {} };
 }
 
-const snap = (f) => ({ def: f.def, state: f.state, facing: f.facing, t: f.t, x: f.x, y: f.y, move: f.move, moveT: f.moveT, slot: f.slot, flash: f.flash, blocking: f.blocking, crouching: f.crouching, hp: f.hp });
+const snap = (f) => ({ def: f.def, state: f.state, facing: f.facing, t: f.t, x: f.x, y: f.y, move: f.move, moveT: f.moveT, slot: f.slot, flash: f.flash, blocking: f.blocking, crouching: f.crouching, hp: f.hp, downT: f.downT });
 
 export function createMatch({ defs, mode, stage, seed }) {
   const rng = createRng(seed);
@@ -26,7 +26,7 @@ export function createMatch({ defs, mode, stage, seed }) {
     defs, mode, stage, fight, rng,
     cpu: mode === 'cpu' ? createCpu(createRng(seed + 7), 0.8) : null,
     round: 1, wins: [0, 0], phase: 'intro', phaseT: 0, timer: ROUND_SECONDS * 60,
-    banners: [], feed: [], stats: [newStats(), newStats()],
+    banners: [], callouts: [], feed: [], stats: [newStats(), newStats()],
     timeline: [], marks: [], frame: 0,
     replay: [], decisive: null, roundWinners: [], winner: null,
     clashPrompt: false, lastHit: null,
@@ -40,7 +40,7 @@ export function createMatch({ defs, mode, stage, seed }) {
     if (type === 'attack') {
       const s = match.stats[d.f.side];
       s.attacks++; s.used[d.slot] = (s.used[d.slot] ?? 0) + 1;
-      if (d.slot === 'special') { s.specials++; banner(d.mv.name.toUpperCase() + '!', d.f.def.color, 64, 45); }
+      if (d.slot === 'special') { s.specials++; match.callouts.push({ text: d.mv.name.toUpperCase() + '!', color: d.f.def.color, side: d.f.side, t: 0, life: 70 }); }
       sfx.whoosh();
     } else if (type === 'hit') {
       const s = match.stats[d.a.side], t = match.stats[d.d.side];
@@ -52,8 +52,12 @@ export function createMatch({ defs, mode, stage, seed }) {
       sfx.hit(d.dmg >= 110);
       feed(`${name(d.a)} ${d.mv.name} ${d.mv.reach.toFixed(1)}m  -${d.dmg}`, d.a.def.color);
       if (d.counter) { s.counters++; banner('COUNTER HIT!', '#ffd34d', 84, 60); sfx.counter(); mark(d.a.side, 'CTR'); }
-      if (d.combo >= 3) banner(`${d.combo} HIT COMBO!`, '#ffffff', 92, 60, `${d.a.comboDmg} DAMAGE`);
-      if (d.dmg >= 120 && !d.counter) mark(d.a.side, d.mv.name.split(' ')[1]?.toUpperCase() ?? 'BIG');
+      if (d.combo >= 3 && !d.ko) {
+        // One combo counter on screen: the new count replaces the last.
+        match.banners = match.banners.filter((b) => !b.text.includes('HIT COMBO'));
+        banner(`${d.combo} HIT COMBO!`, '#ffffff', 92, 60, `${d.a.comboDmg} DAMAGE`);
+      }
+      if ((d.dmg >= 120 || slot === 'special') && !d.counter) mark(d.a.side, d.mv.name.split(' ').pop().toUpperCase());
       if (d.ko) onKo(d.a.side, d.mv.name);
     } else if (type === 'block') {
       match.stats[d.d.side].blocks++;
@@ -108,6 +112,8 @@ export function createMatch({ defs, mode, stage, seed }) {
     match.phaseT++;
     for (const b of match.banners) b.t++;
     match.banners = match.banners.filter((b) => b.t < b.life);
+    for (const c of match.callouts) c.t++;
+    match.callouts = match.callouts.filter((c) => c.t < c.life);
     const [a, b] = fight.fighters;
     let p = [pads[0], pads[1]];
     if (match.cpu) p[1] = match.cpu.think(b, a);

@@ -175,7 +175,7 @@ export function drawFighter(ctx, f, sx, sy, s) {
   ctx.beginPath(); ctx.ellipse(sx, sy + f.y * s, H * 0.3 * Math.max(0.4, 1 - f.y * 0.25), H * 0.045, 0, 0, Math.PI * 2); ctx.fill();
   const lying = f.state === ST.DOWN || f.state === ST.KO;
   if (lying) {
-    const k = Math.min(1, f.t / 10);
+    const k = Math.min(1, (f.downT ?? 10) / 10);
     ctx.translate(sx, sy - f.y * s);
     ctx.rotate(-face * (Math.PI / 2) * (f.y > 0.05 ? 0.6 : 1) * (0.4 + 0.6 * k));
     ctx.translate(-sx, -(sy - f.y * s));
@@ -214,6 +214,21 @@ export function drawFighter(ctx, f, sx, sy, s) {
   // Front leg.
   const frontFoot = limb(ctx, hipX + face * w * 0.3, hipY, pose.fl, thigh, pose.fk, shin, face, w * 1.15, shade(def.color, -0.15), ink);
   foot(ctx, frontFoot, face, w, ink);
+  // Hakama: a pleated skirt from the hips to past both knees, so it flares with every stance.
+  const hb = [hipX + px * bw * 1.15, hipY + py * bw * 1.15 + H * 0.05];
+  const hf = [hipX - px * bw * 1.15, hipY - py * bw * 1.15 + H * 0.05];
+  const hem = (foot0) => [lerp(hipX, foot0[2], 1.18), lerp(hipY, foot0[3], 1.18)];
+  const kb = hem(backFoot), kf = hem(frontFoot);
+  const mid = [(kb[0] + kf[0]) / 2, Math.max(kb[1], kf[1]) - H * 0.02];
+  ctx.fillStyle = shade(def.color, -0.32); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(hb[0], hb[1]); ctx.lineTo(kb[0], kb[1]);
+  ctx.quadraticCurveTo(mid[0], mid[1] + H * 0.03, kf[0], kf[1]); ctx.lineTo(hf[0], hf[1]); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = shade(def.color, -0.55); ctx.lineWidth = 2;
+  for (const u of [0.33, 0.66]) {
+    ctx.beginPath(); ctx.moveTo(lerp(hb[0], hf[0], u), lerp(hb[1], hf[1], u));
+    ctx.lineTo(lerp(kb[0], kf[0], u), lerp(kb[1], kf[1], u) + H * 0.02); ctx.stroke();
+  }
   // Head.
   const hr = H * 0.085 * (def.id === 'ossian' ? 1.1 : 1);
   const hx = nx + Math.sin((pose.lean + pose.head) * D) * face * hr * 1.25;
@@ -222,6 +237,14 @@ export function drawFighter(ctx, f, sx, sy, s) {
   drawHead(ctx, def, hx, hy, hr, face, mood, f.t);
   // Front arm (and Marrow's staff between the hands).
   const frontHand = limb(ctx, nx + face * w * 0.2, ny + w * 0.4, pose.fa, upper, pose.fe, fore, face, w * 0.95, shade(def.color, 0.1), ink);
+  // Wide sleeve over the upper arm, cuffed in ink.
+  const sx0 = nx + face * w * 0.2, sy0 = ny + w * 0.4;
+  const ex0 = lerp(sx0, frontHand[2], 0.9), ey0 = lerp(sy0, frontHand[3], 0.9);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = ink; ctx.lineWidth = w * 1.9 + 5;
+  ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(ex0, ey0); ctx.stroke();
+  ctx.strokeStyle = def.color; ctx.lineWidth = w * 1.9;
+  ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(ex0, ey0); ctx.stroke();
   if (def.id === 'marrow') drawStaff(ctx, f, backHand, frontHand, s);
   for (const [x, y] of [frontHand]) {
     ctx.fillStyle = '#f4ecd8'; ctx.strokeStyle = ink; ctx.lineWidth = 2.5;

@@ -22,7 +22,7 @@ export function createFighter(def, side) {
     move: null, slot: null, moveT: 0, hasHit: false, whiffed: false,
     stun: 0, combo: 0, comboDmg: 0, blocking: false, crouching: false,
     buffer: null, bufferT: 0,
-    flash: 0, invuln: 0,
+    flash: 0, invuln: 0, downT: 0,
     lastMoveUsed: null,
   };
 }
@@ -91,6 +91,7 @@ function startMove(f, slot, fight) {
 
 /** One frame of one fighter's own control and movement (no contact with the other yet). */
 function control(f, o, pad, fight) {
+  f.downT = f.state === ST.DOWN || f.state === ST.KO ? f.downT + 1 : 0;
   if (f.flash > 0) f.flash--;
   if (f.invuln > 0) f.invuln--;
   const back = f.facing === 1 ? pad.left : pad.right;
